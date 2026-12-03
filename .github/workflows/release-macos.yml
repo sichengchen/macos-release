@@ -39,8 +39,7 @@ jobs:
     name: Prepare the app build
     if: github.repository == 'sichengchen/macos-release' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    # Allow for hosted runner queues while the one-hour App token is valid.
-    timeout-minutes: 58
+    timeout-minutes: 95
     environment: macOS Release
     outputs:
       owner: ${{ steps.app.outputs.owner }}
@@ -97,7 +96,7 @@ jobs:
           repositories: ${{ steps.app.outputs.repository }}
           permission-actions: write
 
-      - name: Start a build or reuse an existing run
+      - name: Request a build or select an existing run
         if: github.event_name != 'schedule' || steps.weekly.outputs.changed == 'true'
         id: build
         env:
@@ -106,6 +105,35 @@ jobs:
           EXISTING_RUN_ID: ${{ inputs.run_id }}
           RELEASE_BUMP: ${{ github.event_name == 'schedule' && 'patch' || inputs.bump }}
         run: bash scripts/prepare-build.sh
+
+      - name: Wait for the source build
+        if: steps.build.outputs.run_id != '' && inputs.run_id == ''
+        id: wait
+        env:
+          GH_TOKEN: ${{ steps.prepare_read.outputs.token || steps.dispatch.outputs.token }}
+          SOURCE_RUN_ID: ${{ steps.build.outputs.run_id }}
+          ALLOW_PENDING: '1'
+        run: bash scripts/wait-build.sh 2700
+
+      # Installation tokens expire after one hour. Long runner queues can
+      # push preparation beyond that, so the second wait uses a fresh token.
+      - name: Refresh access to the source build
+        if: steps.wait.outputs.pending == 'true'
+        id: refresh_read
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          owner: ${{ steps.app.outputs.owner }}
+          repositories: ${{ steps.app.outputs.repository }}
+          permission-actions: read
+
+      - name: Finish waiting for the source build
+        if: steps.wait.outputs.pending == 'true'
+        env:
+          GH_TOKEN: ${{ steps.refresh_read.outputs.token }}
+          SOURCE_RUN_ID: ${{ steps.build.outputs.run_id }}
+        run: bash scripts/wait-build.sh 2400
 
   release:
     needs: prepare

@@ -44,16 +44,6 @@ if [[ -z "$run_id" ]]; then
     exit 1
   fi
   printf 'Preparation run ID: %s\n' "$run_id" >> "$GITHUB_STEP_SUMMARY"
-  echo "Waiting for preparation run $run_id."
-  while true; do
-    result=$(gh api "$api/runs/$run_id" --jq 'if .status == "completed" then .conclusion else "" end')
-    if [[ "$result" == success ]]; then break; fi
-    if [[ -n "$result" ]]; then
-      echo "::error::Preparation run $run_id finished with $result. See the source repository for details."
-      exit 1
-    fi
-    sleep 15
-  done
 elif [[ ! "$run_id" =~ ^[0-9]+$ ]]; then
   echo '::error::Enter a numeric preparation run ID.'
   exit 1

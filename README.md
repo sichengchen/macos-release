@@ -25,6 +25,8 @@ Install the GitHub App only on the source repos it needs to release and, for pub
 2. Leave the run ID blank to start the app's build and wait for it automatically. Supply a successful run ID to reuse that build. A new build can commit the version bump to the source branch.
 3. Leave **Publish** off to check signing and notarization. Turn it on to tag the build commit in the source repository and upload the installer as a public Release asset in this repository under `<app-id>-v<version>`. For profiles with a cask renderer, the workflow updates Homebrew from that public asset.
 
+The signer waits up to 85 minutes for a new source build and refreshes its GitHub App token during a long wait. If the source build finishes later, supply its successful run ID to continue signing.
+
 The signer verifies the build's repository, workflow, branch, result, and commit before opening its artifact. It uses reviewed packaging inputs from this repo and keeps private files and diagnostics on the runner.
 
 ### Weekly eipgam releases
