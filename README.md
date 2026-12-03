@@ -17,7 +17,7 @@ Create the `macOS Release` Actions environment here. Restrict deployments to the
 | `RELEASE_APP_CLIENT_ID` | Variable | GitHub App client ID |
 | `RELEASE_APP_PRIVATE_KEY` | Secret | GitHub App private key PEM |
 
-Install the GitHub App only on the source repos it needs to release and, for public Homebrew distribution, `sichengchen/homebrew-tap`. Give it Actions read and write to start app builds, and Contents read and write to tag their commits. Actions read is sufficient when supplying a completed build run ID. The workflow issues separate tokens for build dispatch, artifact retrieval, and tagging. Each token is scoped to the target repository.
+Install the GitHub App only on the source repos it needs to release and, for public Homebrew distribution, `sichengchen/homebrew-tap`. Give it Actions read to inspect builds and Contents read and write to tag their commits. Starting app builds through workflow dispatch also requires Actions write. Actions read is sufficient when supplying a completed build run ID. The workflow issues separate tokens for build dispatch, artifact retrieval, and tagging. Each token is scoped to the target repository.
 
 ## Cut a release
 
@@ -37,6 +37,12 @@ scheduled run with no prior release uses the source’s standard patch bump.
 
 Manual dispatch remains available with the existing app, bump, run ID,
 and publishing options.
+
+The eipgam signer requests builds on the source repository’s
+`prepare-eipgam-release` event using the release app’s existing Contents
+write permission. An Actions read token finds the build by its release
+request ID and checks the result. Other app profiles use their existing
+dispatch method.
 
 ## Add an app
 

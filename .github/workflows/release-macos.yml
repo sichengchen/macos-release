@@ -54,8 +54,39 @@ jobs:
         id: app
         run: bash scripts/resolve-app.sh
 
-      - name: Get access to start the source workflow
-        if: github.event_name == 'schedule' || inputs.run_id == ''
+      - name: Get read access to eipgam
+        if: env.APP_ID == 'eipgam' && inputs.run_id == ''
+        id: prepare_read
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          owner: ${{ steps.app.outputs.owner }}
+          repositories: ${{ steps.app.outputs.repository }}
+          permission-actions: read
+          permission-contents: read
+
+      - name: Check for a new eipgam commit
+        if: github.event_name == 'schedule'
+        id: weekly
+        env:
+          GH_TOKEN: ${{ steps.prepare_read.outputs.token }}
+          PUBLISH_TOKEN: ${{ github.token }}
+        run: bash scripts/check-release-changes.sh
+
+      - name: Get access to request eipgam's build
+        if: env.APP_ID == 'eipgam' && inputs.run_id == '' && (github.event_name != 'schedule' || steps.weekly.outputs.changed == 'true')
+        id: eipgam_dispatch
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          owner: ${{ steps.app.outputs.owner }}
+          repositories: ${{ steps.app.outputs.repository }}
+          permission-contents: write
+
+      - name: Get access to start another app's source workflow
+        if: env.APP_ID != 'eipgam' && inputs.run_id == ''
         id: dispatch
         uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3
         with:
@@ -64,21 +95,13 @@ jobs:
           owner: ${{ steps.app.outputs.owner }}
           repositories: ${{ steps.app.outputs.repository }}
           permission-actions: write
-          permission-contents: read
-
-      - name: Check for a new eipgam commit
-        if: github.event_name == 'schedule'
-        id: weekly
-        env:
-          GH_TOKEN: ${{ steps.dispatch.outputs.token }}
-          PUBLISH_TOKEN: ${{ github.token }}
-        run: bash scripts/check-release-changes.sh
 
       - name: Start a build or reuse an existing run
         if: github.event_name != 'schedule' || steps.weekly.outputs.changed == 'true'
         id: build
         env:
-          GH_TOKEN: ${{ steps.dispatch.outputs.token }}
+          GH_TOKEN: ${{ steps.prepare_read.outputs.token || steps.dispatch.outputs.token }}
+          EIPGAM_DISPATCH_TOKEN: ${{ steps.eipgam_dispatch.outputs.token }}
           EXISTING_RUN_ID: ${{ inputs.run_id }}
           RELEASE_BUMP: ${{ github.event_name == 'schedule' && 'patch' || inputs.bump }}
         run: bash scripts/prepare-build.sh
