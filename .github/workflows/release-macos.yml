@@ -39,7 +39,8 @@ jobs:
     name: Prepare the app build
     if: github.repository == 'sichengchen/macos-release' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    # Allow for hosted runner queues while the one-hour App token is valid.
+    timeout-minutes: 58
     environment: macOS Release
     outputs:
       owner: ${{ steps.app.outputs.owner }}
